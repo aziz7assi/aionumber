@@ -38,10 +38,13 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup(`${apiPrefix}/docs`, app, document);
 
-  await app.listen(process.env.PORT || 3000);
+  // cPanel's Node.js App Selector injects a dynamic PORT; `0` lets the OS
+  // pick a free port for local runs where PORT isn't set.
+  await app.listen(process.env.PORT || 0);
+
+  const address = app.getHttpServer().address();
+  const boundPort = typeof address === 'object' && address ? address.port : address;
   // eslint-disable-next-line no-console
-  console.log(
-    `AIO-NUM API running on http://localhost:${process.env.PORT || 3000}/${apiPrefix}`,
-  );
+  console.log(`AIO-NUM API running on http://localhost:${boundPort}/${apiPrefix}`);
 }
 bootstrap();
