@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Visibility {
+  PUBLIC
+  LINK_ONLY
+  PRIVATE
+}
+
+enum ContactType {
+  PHONE
+  EMAIL
+  SOCIAL_INSTAGRAM
+  SOCIAL_TWITTER
+  SOCIAL_LINKEDIN
+  SOCIAL_TIKTOK
+  OTHER
+}
+
+enum NumberTier {
+  STANDARD
+  PREMIUM
+  GOLD
+}
+
+enum NumberStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+}
+
+enum CampaignStatus {
+  DRAFT
+  SENT
+  CANCELLED
+}
+
+model User {
+  id            String   @id @default(uuid())
+  phone         String   @unique
+  passwordHash  String
+  email         String?  @unique
+  role          Role     @default(USER)
+  phoneVerified Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  wallet             Wallet?
+  reservedNumbers    NumberPool[]      @relation("ReservedNumbers")
+  searchLogs         SearchLog[]
+  marketingConsent   MarketingConsent?
+  createdCampaigns   Campaign[]        @relation("CampaignCreator")
+
+  @@index([email])
+  @@map("users")
+}
+
+model Wallet {
+  id          String     @id @default(uuid())
+  userId      String     @unique
+  aioNumber   String     @unique
+  displayName String?
+  bio         String?    @db.Text
+  address     String?
+  workField   String?
+  visibility  Visibility @default(PUBLIC)
+  status      WalletStatus @default(ACTIVE)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactEntries ContactEntry[]
+
+  @@index([aioNumber])
+  @@map("wallets")
+}
+
+enum WalletStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model ContactEntry {
+  id         String      @id @default(uuid())
+  walletId   String
+  type       ContactType
+  value      String
+  label      String?
+  visibility Visibility  @default(PRIVATE)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId])
+  @@map("contact_entries")
+}
+
+model NumberPool {
+  id               String       @id @default(uuid())
+  number           String       @unique
+  tier             NumberTier   @default(STANDARD)
+  price            Decimal?     @db.Decimal(10, 2)
+  status           NumberStatus @default(AVAILABLE)
+  reservedByUserId String?
+  reservedAt       DateTime?
+  reservationExpiresAt DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  reservedByUser User? @relation("ReservedNumbers", fields: [reservedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([number])
+  @@index([status, tier])
+  @@map("number_pool")
+}
+
+model SearchLog {
+  id             String   @id @default(uuid())
+  searcherIp     String?
+  searcherUserId String?
+  searchedNumber String
+  resultFound    Boolean
+  createdAt      DateTime @default(now())
+
+  searcherUser User? @relation(fields: [searcherUserId], references: [id], onDelete: SetNull)
+
+  @@index([searchedNumber])
+  @@index([searcherIp])
+  @@index([createdAt])
+  @@map("search_logs")
+}
+
+model MarketingConsent {
+  id          String    @id @default(uuid())
+  userId      String    @unique
+  optedIn     Boolean   @default(false)
+  region      String?
+  consentedAt DateTime?
+  revokedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([region])
+  @@map("marketing_consents")
+}
+
+model Campaign {
+  id              String         @id @default(uuid())
+  title           String
+  message         String         @db.Text
+  targetRegion    String?
+  createdByAdminId String
+  sentAt          DateTime?
+  status          CampaignStatus @default(DRAFT)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  createdByAdmin User @relation("CampaignCreator", fields: [createdByAdminId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([targetRegion])
+  @@map("campaigns")
+}
